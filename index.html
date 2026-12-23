@@ -9,27 +9,30 @@
     :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#10b981; --danger:#ef4444; --border:#334155; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
     body { margin:0; background:var(--bg); color:var(--text); }
-    .wrap { max-width:1100px; margin:0 auto; padding:16px; }
+    .wrap { max-width:1120px; margin:0 auto; padding:16px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px; }
-    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; }
     input,select,button { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:#0f172a; color:var(--text); }
     button { background:var(--accent); color:#052e16; font-weight:700; border:none; cursor:pointer; }
     button.secondary { background:#334155; color:var(--text); }
+    button.danger { background:#7f1d1d; color:#fecaca; }
+    button.mini { width:auto; padding:5px 10px; font-size:.82rem; border-radius:8px; }
     .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
     .tabs button { width:auto; background:#1e293b; color:var(--text); border:1px solid var(--border); }
     .tabs button.active { background:var(--accent); color:#052e16; border-color:var(--accent); }
     .kpi { font-size:1.5rem; font-weight:800; margin-top:4px; }
-    table { width:100%; border-collapse:collapse; font-size:.92rem; }
-    th,td { padding:10px 8px; border-bottom:1px solid var(--border); text-align:left; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th,td { padding:10px 8px; border-bottom:1px solid var(--border); text-align:left; vertical-align:middle; }
     .badge { padding:2px 8px; border-radius:999px; font-size:.78rem; background:#0f172a; border:1px solid var(--border); }
+    .actions { display:flex; gap:6px; flex-wrap:wrap; }
     .hidden { display:none; }
   </style>
 </head>
 <body>
 <div class="wrap">
-  <div id="authBox" class="card" style="max-width:420px;margin:60px auto;">
+  <div id="authBox" class="card" style="max-width:440px;margin:48px auto;">
     <h2 style="margin-top:0;">MAD FİZYOPİLATES</h2>
-    <p style="color:var(--muted);margin-top:-6px;">Furkan &amp; Merve Aleyna — Ortak Panel</p>
+    <p style="color:var(--muted);margin-top:-6px;">Furkan & Merve Aleyna — Ortak Panel</p>
     <div style="display:grid;gap:10px;">
       <select id="profileHint">
         <option value="Furkan">Profil: Furkan</option>
@@ -39,6 +42,14 @@
       <input id="password" type="password" placeholder="Şifre" autocomplete="current-password" />
       <button id="loginBtn" type="button">Giriş Yap</button>
       <div id="authMsg" style="color:#fca5a5;font-size:.9rem;"></div>
+
+      <details style="margin-top:6px;">
+        <summary style="cursor:pointer;color:var(--muted);font-size:.88rem;">API Key Hatası Varsa Buradan Güncelle</summary>
+        <div style="display:grid;gap:8px;margin-top:8px;">
+          <input id="customApiKey" type="text" placeholder="Yeni Firebase apiKey (AIza...)" />
+          <button id="saveKeyBtn" type="button" class="secondary">API Key Kaydet ve Yenile</button>
+        </div>
+      </details>
     </div>
   </div>
 
@@ -82,9 +93,28 @@
           <button type="submit">Kaydet</button>
         </div>
       </form>
+
+      <div class="card">
+        <div class="row">
+          <select id="fTip">
+            <option value="">Tüm Tipler</option>
+            <option value="gelir">Sadece Gelir</option>
+            <option value="gider">Sadece Gider</option>
+          </select>
+          <select id="fEkleyen">
+            <option value="">Tüm Kullanıcılar</option>
+            <option value="Furkan">Furkan</option>
+            <option value="Merve Aleyna">Merve Aleyna</option>
+          </select>
+          <input id="fKat" placeholder="Kategori / Danışan ara..." />
+          <button id="fReset" type="button" class="secondary">Filtreyi Temizle</button>
+        </div>
+        <div id="fSummary" style="margin-top:10px;color:var(--muted);font-size:.88rem;"></div>
+      </div>
+
       <div class="card" style="overflow:auto;">
         <table>
-          <thead><tr><th>Tarih</th><th>Tip</th><th>Kategori</th><th>Danışan</th><th>Ekleyen</th><th>Tutar</th></tr></thead>
+          <thead><tr><th>Tarih</th><th>Tip</th><th>Kategori</th><th>Danışan</th><th>Ekleyen</th><th>Tutar</th><th>İşlem</th></tr></thead>
           <tbody id="txBody"></tbody>
         </table>
       </div>
@@ -100,9 +130,14 @@
           <button type="submit">Danışan Ekle</button>
         </div>
       </form>
+
+      <div class="card">
+        <input id="clSearch" placeholder="Danışan adı veya paket ara..." />
+      </div>
+
       <div class="card" style="overflow:auto;">
         <table>
-          <thead><tr><th>Danışan</th><th>Telefon</th><th>Paket</th><th>Kalan Seans</th><th>Ekleyen</th></tr></thead>
+          <thead><tr><th>Danışan</th><th>Telefon</th><th>Paket</th><th>Kalan Seans</th><th>Ekleyen</th><th>İşlem</th></tr></thead>
           <tbody id="clBody"></tbody>
         </table>
       </div>
@@ -113,10 +148,11 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+  const savedKey = localStorage.getItem("mad_firebase_api_key");
   const firebaseConfig = {
-    apiKey: "AIzaSyBXN4khE-jXpKhdvWdt03EydG-4bmYxWi4",
+    apiKey: savedKey || "AIzaSyBXN4khE-jXpKhdvWdt03EydG-4bmYxWi4",
     authDomain: "mad-fizyopilates.firebaseapp.com",
     projectId: "mad-fizyopilates",
     storageBucket: "mad-fizyopilates.firebasestorage.app",
@@ -135,6 +171,13 @@
   let chart;
 
   const fmt = (n) => new Intl.NumberFormat("tr-TR", { style:"currency", currency:"TRY" }).format(Number(n || 0));
+
+  document.getElementById("saveKeyBtn").addEventListener("click", () => {
+    const k = document.getElementById("customApiKey").value.trim();
+    if (!k) return;
+    localStorage.setItem("mad_firebase_api_key", k);
+    location.reload();
+  });
 
   document.querySelectorAll(".tabs button").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -159,6 +202,16 @@
   document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
   document.getElementById("txTarih").valueAsDate = new Date();
 
+  ["fTip", "fEkleyen", "fKat", "clSearch"].forEach(id => {
+    document.getElementById(id).addEventListener("input", renderAll);
+  });
+  document.getElementById("fReset").addEventListener("click", () => {
+    fTip.value = "";
+    fEkleyen.value = "";
+    fKat.value = "";
+    renderAll();
+  });
+
   let unsubTx = null, unsubCl = null;
 
   onAuthStateChanged(auth, (user) => {
@@ -178,86 +231,4 @@
       renderAll();
     });
 
-    unsubCl = onSnapshot(query(collection(db, "danisanlar"), orderBy("adSoyad", "asc")), (snap) => {
-      clCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      renderAll();
-    });
-  });
-
-  txForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    await addDoc(collection(db, "islemler"), {
-      tip: txTip.value,
-      kategori: txKategori.value.trim(),
-      tutar: Number(txTutar.value),
-      tarih: txTarih.value,
-      danisanAdi: txDanisan.value.trim(),
-      aciklama: txAciklama.value.trim(),
-      ekleyen: currentActor,
-      createdAt: serverTimestamp()
-    });
-    txForm.reset();
-    txTarih.valueAsDate = new Date();
-  });
-
-  clientForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    await addDoc(collection(db, "danisanlar"), {
-      adSoyad: clAd.value.trim(),
-      telefon: clTel.value.trim(),
-      paketTipi: clPaket.value.trim(),
-      kalanSeans: Number(clSeans.value || 0),
-      ekleyen: currentActor,
-      createdAt: serverTimestamp()
-    });
-    clientForm.reset();
-  });
-
-  function renderAll() {
-    const thisMonth = new Date().toISOString().slice(0, 7);
-    let toplamGelir = 0, toplamGider = 0, ayGelir = 0, ayGider = 0;
-    const byMonth = {};
-
-    txBody.innerHTML = txCache.map(t => {
-      const tutar = Number(t.tutar || 0);
-      if (t.tip === "gelir") toplamGelir += tutar; else toplamGider += tutar;
-      if ((t.tarih || "").startsWith(thisMonth)) {
-        if (t.tip === "gelir") ayGelir += tutar; else ayGider += tutar;
-      }
-      const m = (t.tarih || "").slice(0, 7) || "Belirsiz";
-      byMonth[m] = (byMonth[m] || 0) + (t.tip === "gelir" ? tutar : -t.tutar);
-      return `<tr><td>${t.tarih || ""}</td><td>${t.tip}</td><td>${t.kategori || ""}</td><td>${t.danisanAdi || "-"}</td><td><span class="badge">${t.ekleyen || "-"}</span></td><td style="color:${t.tip==="gelir"?"#34d399":"#f87171"}">${fmt(tutar)}</td></tr>`;
-    }).join("");
-
-    clBody.innerHTML = clCache.map(c =>
-      `<tr><td>${c.adSoyad || ""}</td><td>${c.telefon || "-"}</td><td>${c.paketTipi || "-"}</td><td>${c.kalanSeans ?? 0}</td><td><span class="badge">${c.ekleyen || "-"}</span></td></tr>`
-    ).join("");
-
-    kpiKasa.textContent = fmt(toplamGelir - toplamGider);
-    kpiGelir.textContent = fmt(ayGelir);
-    kpiGider.textContent = fmt(ayGider);
-    kpiDanisan.textContent = clCache.length;
-
-    const labels = Object.keys(byMonth).sort();
-    const values = labels.map(k => byMonth[k]);
-    if (chart) chart.destroy();
-    chart = new Chart(cashChart, {
-      type: "bar",
-      data: { labels, datasets: [{ label: "Aylık Net Nakit Akışı (₺)", data: values, backgroundColor: "#10b981" }] },
-      options: { responsive: true }
-    });
-  }
-
-  csvBtn.addEventListener("click", () => {
-    const rows = [["Tarih","Tip","Kategori","Danisan","Ekleyen","Tutar","Aciklama"],
-      ...txCache.map(t => [t.tarih,t.tip,t.kategori,t.danisanAdi,t.ekleyen,t.tutar,t.aciklama])];
-    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "mad_fizyopilates_islemler.csv";
-    a.click();
-  });
-</script>
-</body>
-</html>
+    unsubCl = onSnapshot(query(collection(db, "danisanlar"), orderBy("ad
