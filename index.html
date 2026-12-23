@@ -6,7 +6,7 @@
   <title>MAD FİZYOPİLATES — Finans & Danışan Takip</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#10b981; --danger:#ef4444; --border:#334155; }
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#10b981; --border:#334155; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
     body { margin:0; background:var(--bg); color:var(--text); }
     .wrap { max-width:1120px; margin:0 auto; padding:16px; }
@@ -41,13 +41,14 @@
       <input id="email" type="email" placeholder="E-posta" autocomplete="username" />
       <input id="password" type="password" placeholder="Şifre" autocomplete="current-password" />
       <button id="loginBtn" type="button">Giriş Yap</button>
-      <div id="authMsg" style="color:#fca5a5;font-size:.9rem;"></div>
+      <div id="authMsg" style="color:#fca5a5;font-size:.9rem;min-height:20px;"></div>
 
       <details style="margin-top:6px;">
         <summary style="cursor:pointer;color:var(--muted);font-size:.88rem;">API Key Hatası Varsa Buradan Güncelle</summary>
         <div style="display:grid;gap:8px;margin-top:8px;">
           <input id="customApiKey" type="text" placeholder="Yeni Firebase apiKey (AIza...)" />
           <button id="saveKeyBtn" type="button" class="secondary">API Key Kaydet ve Yenile</button>
+          <button id="resetKeyBtn" type="button" class="secondary">Kayıtlı API Key'i Sıfırla</button>
         </div>
       </details>
     </div>
@@ -145,6 +146,29 @@
   </div>
 </div>
 
+<script>
+  window.__madLoginHandler = null;
+  document.getElementById("loginBtn").addEventListener("click", () => {
+    const msg = document.getElementById("authMsg");
+    msg.textContent = "Giriş deneniyor...";
+    if (typeof window.__madLoginHandler === "function") {
+      window.__madLoginHandler();
+    } else {
+      msg.textContent = "Firebase modülü henüz yüklenmedi (ağ/eklenti engeli olabilir).";
+    }
+  });
+  document.getElementById("saveKeyBtn").addEventListener("click", () => {
+    const k = document.getElementById("customApiKey").value.trim();
+    if (!k) return;
+    localStorage.setItem("mad_firebase_api_key", k);
+    location.reload();
+  });
+  document.getElementById("resetKeyBtn").addEventListener("click", () => {
+    localStorage.removeItem("mad_firebase_api_key");
+    location.reload();
+  });
+</script>
+
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -172,13 +196,6 @@
 
   const fmt = (n) => new Intl.NumberFormat("tr-TR", { style:"currency", currency:"TRY" }).format(Number(n || 0));
 
-  document.getElementById("saveKeyBtn").addEventListener("click", () => {
-    const k = document.getElementById("customApiKey").value.trim();
-    if (!k) return;
-    localStorage.setItem("mad_firebase_api_key", k);
-    location.reload();
-  });
-
   document.querySelectorAll(".tabs button").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
@@ -189,15 +206,16 @@
     });
   });
 
-  document.getElementById("loginBtn").addEventListener("click", async () => {
+  window.__madLoginHandler = async () => {
     currentActor = document.getElementById("profileHint").value;
-    document.getElementById("authMsg").textContent = "";
+    const msg = document.getElementById("authMsg");
     try {
       await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+      msg.textContent = "";
     } catch (e) {
-      document.getElementById("authMsg").textContent = "Giriş başarısız: " + e.message;
+      msg.textContent = "Giriş başarısız: " + (e?.code || e?.message || e);
     }
-  });
+  };
 
   document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
   document.getElementById("txTarih").valueAsDate = new Date();
@@ -231,4 +249,154 @@
       renderAll();
     });
 
-    unsubCl = onSnapshot(query(collection(db, "danisanlar"), orderBy("ad
+    unsubCl = onSnapshot(query(collection(db, "danisanlar"), orderBy("adSoyad", "asc")), (snap) => {
+      clCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderAll();
+    });
+  });
+
+  txForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await addDoc(collection(db, "islemler"), {
+      tip: txTip.value,
+      kategori: txKategori.value.trim(),
+      tutar: Number(txTutar.value),
+      tarih: txTarih.value,
+      danisanAdi: txDanisan.value.trim(),
+      aciklama: txAciklama.value.trim(),
+      ekleyen: currentActor,
+      createdAt: serverTimestamp()
+    });
+    txForm.reset();
+    txTarih.valueAsDate = new Date();
+  });
+
+  clientForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await addDoc(collection(db, "danisanlar"), {
+      adSoyad: clAd.value.trim(),
+      telefon: clTel.value.trim(),
+      paketTipi: clPaket.value.trim(),
+      kalanSeans: Number(clSeans.value || 0),
+      ekleyen: currentActor,
+      createdAt: serverTimestamp()
+    });
+    clientForm.reset();
+  });
+
+  txBody.addEventListener("click", async (e) => {
+    const delId = e.target.dataset.delTx;
+    if (!delId) return;
+    if (confirm("Bu gelir/gider kaydını silmek istediğine emin misin?")) {
+      await deleteDoc(doc(db, "islemler", delId));
+    }
+  });
+
+  clBody.addEventListener("click", async (e) => {
+    const btn = e.target;
+    if (btn.dataset.seansId) {
+      const nextVal = Math.max(0, Number(btn.dataset.seansVal));
+      await updateDoc(doc(db, "danisanlar", btn.dataset.seansId), { kalanSeans: nextVal });
+    } else if (btn.dataset.delCl) {
+      if (confirm("Bu danışanı silmek istediğine emin misin?")) {
+        await deleteDoc(doc(db, "danisanlar", btn.dataset.delCl));
+      }
+    }
+  });
+
+  function renderAll() {
+    const thisMonth = new Date().toISOString().slice(0, 7);
+    let toplamGelir = 0, toplamGider = 0, ayGelir = 0, ayGider = 0;
+    const byMonth = {};
+
+    txCache.forEach(t => {
+      const tutar = Number(t.tutar || 0);
+      if (t.tip === "gelir") toplamGelir += tutar; else toplamGider += tutar;
+      if ((t.tarih || "").startsWith(thisMonth)) {
+        if (t.tip === "gelir") ayGelir += tutar; else ayGider += tutar;
+      }
+      const m = (t.tarih || "").slice(0, 7) || "Belirsiz";
+      byMonth[m] = (byMonth[m] || 0) + (t.tip === "gelir" ? tutar : -tutar);
+    });
+
+    const tipFilter = fTip.value;
+    const ekleyenFilter = fEkleyen.value;
+    const katFilter = fKat.value.trim().toLowerCase();
+
+    const filteredTx = txCache.filter(t => {
+      if (tipFilter && t.tip !== tipFilter) return false;
+      if (ekleyenFilter && t.ekleyen !== ekleyenFilter) return false;
+      if (katFilter) {
+        const hay = `${t.kategori || ""} ${t.danisanAdi || ""} ${t.aciklama || ""}`.toLowerCase();
+        if (!hay.includes(katFilter)) return false;
+      }
+      return true;
+    });
+
+    const fNet = filteredTx.reduce((acc, t) => acc + (t.tip === "gelir" ? Number(t.tutar || 0) : -Number(t.tutar || 0)), 0);
+    fSummary.textContent = `Gösterilen kayıt: ${filteredTx.length} | Filtre Net Toplam: ${fmt(fNet)}`;
+
+    txBody.innerHTML = filteredTx.map(t =>
+      `<tr>
+        <td>${t.tarih || ""}</td>
+        <td>${t.tip}</td>
+        <td>${t.kategori || ""}</td>
+        <td>${t.danisanAdi || "-"}</td>
+        <td><span class="badge">${t.ekleyen || "-"}</span></td>
+        <td style="color:${t.tip==="gelir"?"#34d399":"#f87171"}">${fmt(t.tutar)}</td>
+        <td><button type="button" class="mini danger" data-del-tx="${t.id}">Sil</button></td>
+      </tr>`
+    ).join("");
+
+    const clFilter = clSearch.value.trim().toLowerCase();
+    const filteredCl = clCache.filter(c => {
+      if (!clFilter) return true;
+      return `${c.adSoyad || ""} ${c.paketTipi || ""} ${c.telefon || ""}`.toLowerCase().includes(clFilter);
+    });
+
+    clBody.innerHTML = filteredCl.map(c => {
+      const s = Number(c.kalanSeans ?? 0);
+      return `<tr>
+        <td>${c.adSoyad || ""}</td>
+        <td>${c.telefon || "-"}</td>
+        <td>${c.paketTipi || "-"}</td>
+        <td><strong>${s}</strong></td>
+        <td><span class="badge">${c.ekleyen || "-"}</span></td>
+        <td>
+          <div class="actions">
+            <button type="button" class="mini secondary" data-seans-id="${c.id}" data-seans-val="${s - 1}">-1 Seans</button>
+            <button type="button" class="mini" data-seans-id="${c.id}" data-seans-val="${s + 1}">+1 Seans</button>
+            <button type="button" class="mini danger" data-del-cl="${c.id}">Sil</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join("");
+
+    kpiKasa.textContent = fmt(toplamGelir - toplamGider);
+    kpiGelir.textContent = fmt(ayGelir);
+    kpiGider.textContent = fmt(ayGider);
+    kpiDanisan.textContent = clCache.length;
+
+    const labels = Object.keys(byMonth).sort();
+    const values = labels.map(k => byMonth[k]);
+    if (chart) chart.destroy();
+    chart = new Chart(cashChart, {
+      type: "bar",
+      data: { labels, datasets: [{ label: "Aylık Net Nakit Akışı (₺)", data: values, backgroundColor: "#10b981" }] },
+      options: { responsive: true }
+    });
+  }
+
+  csvBtn.addEventListener("click", () => {
+    const rows = [["Tarih","Tip","Kategori","Danisan","Ekleyen","Tutar","Aciklama"],
+      ...txCache.map(t => [t.tarih,t.tip,t.kategori,t.danisanAdi,t.ekleyen,t.tutar,t.aciklama])];
+    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mad_fizyopilates_islemler.csv";
+    a.click();
+  });
+</script>
+</body>
+</html>
