@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAD FİZYOPİLATES — Finans & Danışan Takip</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#10b981; --danger:#ef4444; --border:#334155; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); }
+    .wrap { max-width:1100px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+    input,select,button { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:#0f172a; color:var(--text); }
+    button { background:var(--accent); color:#052e16; font-weight:700; border:none; cursor:pointer; }
+    button.secondary { background:#334155; color:var(--text); }
+    .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .tabs button { width:auto; background:#1e293b; color:var(--text); border:1px solid var(--border); }
+    .tabs button.active { background:var(--accent); color:#052e16; border-color:var(--accent); }
+    .kpi { font-size:1.5rem; font-weight:800; margin-top:4px; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; }
+    th,td { padding:10px 8px; border-bottom:1px solid var(--border); text-align:left; }
+    .badge { padding:2px 8px; border-radius:999px; font-size:.78rem; background:#0f172a; border:1px solid var(--border); }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div id="authBox" class="card" style="max-width:420px;margin:60px auto;">
+    <h2 style="margin-top:0;">MAD FİZYOPİLATES</h2>
+    <p style="color:var(--muted);margin-top:-6px;">Furkan &amp; Merve Aleyna — Ortak Panel</p>
+    <div style="display:grid;gap:10px;">
+      <select id="profileHint">
+        <option value="Furkan">Profil: Furkan</option>
+        <option value="Merve Aleyna">Profil: Merve Aleyna</option>
+      </select>
+      <input id="email" type="email" placeholder="E-posta" autocomplete="username" />
+      <input id="password" type="password" placeholder="Şifre" autocomplete="current-password" />
+      <button id="loginBtn" type="button">Giriş Yap</button>
+      <div id="authMsg" style="color:#fca5a5;font-size:.9rem;"></div>
+    </div>
+  </div>
+
+  <div id="appBox" class="hidden">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div>
+        <h2 style="margin:0;">MAD FİZYOPİLATES</h2>
+        <small id="userInfo" style="color:var(--muted);"></small>
+      </div>
+      <div style="display:flex;gap:8px;width:auto;">
+        <button id="csvBtn" type="button" class="secondary" style="width:auto;">CSV İndir</button>
+        <button id="logoutBtn" type="button" class="secondary" style="width:auto;">Çıkış</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="active" data-tab="ozet">Özet</button>
+      <button data-tab="islemler">Gelir-Gider</button>
+      <button data-tab="danisanlar">Danışanlar</button>
+    </div>
+
+    <section id="tab-ozet">
+      <div class="row" style="margin-bottom:14px;">
+        <div class="card"><small style="color:var(--muted);">Net Kasa</small><div id="kpiKasa" class="kpi">0 ₺</div></div>
+        <div class="card"><small style="color:var(--muted);">Bu Ay Gelir</small><div id="kpiGelir" class="kpi" style="color:#34d399;">0 ₺</div></div>
+        <div class="card"><small style="color:var(--muted);">Bu Ay Gider</small><div id="kpiGider" class="kpi" style="color:#f87171;">0 ₺</div></div>
+        <div class="card"><small style="color:var(--muted);">Aktif Danışan</small><div id="kpiDanisan" class="kpi">0</div></div>
+      </div>
+      <div class="card"><canvas id="cashChart" height="110"></canvas></div>
+    </section>
+
+    <section id="tab-islemler" class="hidden">
+      <form id="txForm" class="card">
+        <div class="row">
+          <select id="txTip"><option value="gelir">Gelir</option><option value="gider">Gider</option></select>
+          <input id="txKategori" placeholder="Kategori (Özel Ders, Kira...)" required />
+          <input id="txTutar" type="number" step="0.01" placeholder="Tutar (₺)" required />
+          <input id="txTarih" type="date" required />
+          <input id="txDanisan" placeholder="Danışan Adı (opsiyonel)" />
+          <input id="txAciklama" placeholder="Açıklama" />
+          <button type="submit">Kaydet</button>
+        </div>
+      </form>
+      <div class="card" style="overflow:auto;">
+        <table>
+          <thead><tr><th>Tarih</th><th>Tip</th><th>Kategori</th><th>Danışan</th><th>Ekleyen</th><th>Tutar</th></tr></thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-danisanlar" class="hidden">
+      <form id="clientForm" class="card">
+        <div class="row">
+          <input id="clAd" placeholder="Ad Soyad" required />
+          <input id="clTel" placeholder="Telefon" />
+          <input id="clPaket" placeholder="Paket (örn. 8 Seans Reformer)" />
+          <input id="clSeans" type="number" min="0" placeholder="Kalan Seans" value="8" />
+          <button type="submit">Danışan Ekle</button>
+        </div>
+      </form>
+      <div class="card" style="overflow:auto;">
+        <table>
+          <thead><tr><th>Danışan</th><th>Telefon</th><th>Paket</th><th>Kalan Seans</th><th>Ekleyen</th></tr></thead>
+          <tbody id="clBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+  import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBXN4khE-jXpKhdvWdt03EydG-4bmYxWi4",
+    authDomain: "mad-fizyopilates.firebaseapp.com",
+    projectId: "mad-fizyopilates",
+    storageBucket: "mad-fizyopilates.firebasestorage.app",
+    messagingSenderId: "485003137378",
+    appId: "1:485003137378:web:f58e0868d70f320d919c3b",
+    measurementId: "G-W9XESWYZFT"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  let currentActor = "Furkan";
+  let txCache = [];
+  let clCache = [];
+  let chart;
+
+  const fmt = (n) => new Intl.NumberFormat("tr-TR", { style:"currency", currency:"TRY" }).format(Number(n || 0));
+
+  document.querySelectorAll(".tabs button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["ozet","islemler","danisanlar"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== btn.dataset.tab);
+      });
+    });
+  });
+
+  document.getElementById("loginBtn").addEventListener("click", async () => {
+    currentActor = document.getElementById("profileHint").value;
+    document.getElementById("authMsg").textContent = "";
+    try {
+      await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+    } catch (e) {
+      document.getElementById("authMsg").textContent = "Giriş başarısız: " + e.message;
+    }
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+  document.getElementById("txTarih").valueAsDate = new Date();
+
+  let unsubTx = null, unsubCl = null;
+
+  onAuthStateChanged(auth, (user) => {
+    if (unsubTx) unsubTx();
+    if (unsubCl) unsubCl();
+    if (!user) {
+      authBox.classList.remove("hidden");
+      appBox.classList.add("hidden");
+      return;
+    }
+    authBox.classList.add("hidden");
+    appBox.classList.remove("hidden");
+    userInfo.textContent = `${currentActor} olarak bağlı (${user.email})`;
+
+    unsubTx = onSnapshot(query(collection(db, "islemler"), orderBy("tarih", "desc")), (snap) => {
+      txCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderAll();
+    });
+
+    unsubCl = onSnapshot(query(collection(db, "danisanlar"), orderBy("adSoyad", "asc")), (snap) => {
+      clCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderAll();
+    });
+  });
+
+  txForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await addDoc(collection(db, "islemler"), {
+      tip: txTip.value,
+      kategori: txKategori.value.trim(),
+      tutar: Number(txTutar.value),
+      tarih: txTarih.value,
+      danisanAdi: txDanisan.value.trim(),
+      aciklama: txAciklama.value.trim(),
+      ekleyen: currentActor,
+      createdAt: serverTimestamp()
+    });
+    txForm.reset();
+    txTarih.valueAsDate = new Date();
+  });
+
+  clientForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await addDoc(collection(db, "danisanlar"), {
+      adSoyad: clAd.value.trim(),
+      telefon: clTel.value.trim(),
+      paketTipi: clPaket.value.trim(),
+      kalanSeans: Number(clSeans.value || 0),
+      ekleyen: currentActor,
+      createdAt: serverTimestamp()
+    });
+    clientForm.reset();
+  });
+
+  function renderAll() {
+    const thisMonth = new Date().toISOString().slice(0, 7);
+    let toplamGelir = 0, toplamGider = 0, ayGelir = 0, ayGider = 0;
+    const byMonth = {};
+
+    txBody.innerHTML = txCache.map(t => {
+      const tutar = Number(t.tutar || 0);
+      if (t.tip === "gelir") toplamGelir += tutar; else toplamGider += tutar;
+      if ((t.tarih || "").startsWith(thisMonth)) {
+        if (t.tip === "gelir") ayGelir += tutar; else ayGider += tutar;
+      }
+      const m = (t.tarih || "").slice(0, 7) || "Belirsiz";
+      byMonth[m] = (byMonth[m] || 0) + (t.tip === "gelir" ? tutar : -t.tutar);
+      return `<tr><td>${t.tarih || ""}</td><td>${t.tip}</td><td>${t.kategori || ""}</td><td>${t.danisanAdi || "-"}</td><td><span class="badge">${t.ekleyen || "-"}</span></td><td style="color:${t.tip==="gelir"?"#34d399":"#f87171"}">${fmt(tutar)}</td></tr>`;
+    }).join("");
+
+    clBody.innerHTML = clCache.map(c =>
+      `<tr><td>${c.adSoyad || ""}</td><td>${c.telefon || "-"}</td><td>${c.paketTipi || "-"}</td><td>${c.kalanSeans ?? 0}</td><td><span class="badge">${c.ekleyen || "-"}</span></td></tr>`
+    ).join("");
+
+    kpiKasa.textContent = fmt(toplamGelir - toplamGider);
+    kpiGelir.textContent = fmt(ayGelir);
+    kpiGider.textContent = fmt(ayGider);
+    kpiDanisan.textContent = clCache.length;
+
+    const labels = Object.keys(byMonth).sort();
+    const values = labels.map(k => byMonth[k]);
+    if (chart) chart.destroy();
+    chart = new Chart(cashChart, {
+      type: "bar",
+      data: { labels, datasets: [{ label: "Aylık Net Nakit Akışı (₺)", data: values, backgroundColor: "#10b981" }] },
+      options: { responsive: true }
+    });
+  }
+
+  csvBtn.addEventListener("click", () => {
+    const rows = [["Tarih","Tip","Kategori","Danisan","Ekleyen","Tutar","Aciklama"],
+      ...txCache.map(t => [t.tarih,t.tip,t.kategori,t.danisanAdi,t.ekleyen,t.tutar,t.aciklama])];
+    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mad_fizyopilates_islemler.csv";
+    a.click();
+  });
+</script>
+</body>
+</html>
